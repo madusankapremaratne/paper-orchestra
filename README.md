@@ -1,84 +1,77 @@
-# <div align="center">🎻 PaperOrchestra: A Multi-Agent Framework for Automated AI Research Paper Writing</div>
-<div align="center">Yiwen Song<sup>1</sup>, Yale Song<sup>1</sup>, Tomas Pfister<sup>1</sup>, and Jinsung Yoon<sup>1</sup></div>
-<div align="center"><sup>1</sup>Google Cloud AI Research</div>
-<br><br>
+# <div align="center">🎻 PaperOrchestra for Claude</div>
+<div align="center"><i>A Claude-powered fork of <a href="https://github.com/google-research/paper-orchestra">google-research/paper-orchestra</a></i></div>
+<br>
 
-PaperOrchestra is a multi-agent framework for automated AI research paper writing. It flexibly transforms unconstrained pre-writing materials (ideas and experimental logs) into submission-ready LaTeX manuscripts, including comprehensive literature synthesis and generated visuals, such as plots and conceptual diagrams.
+Point this tool at the GitHub repository for your research and it drafts a LaTeX paper from it. Claude reads your code, configs and results, then writes down the research idea and an experimental log. A team of agents then turns those into a manuscript in your venue's template, with a literature review, citations, plots and diagrams.
 
-Acting like an orchestrated team of specialized agents, it handles outline generation, literature review, section writing, content refinement, and plotting to close the gap between raw research materials and submission ready papers.
+This is a fork of **PaperOrchestra**, a multi-agent framework for automated AI research paper writing by Yiwen Song, Yale Song, Tomas Pfister and Jinsung Yoon (Google Cloud AI Research) ([paper](https://arxiv.org/abs/2604.05018)). The agent design, prompts, templates and evaluation scripts are theirs. This fork changes which model runs them and adds the repository step.
+
+> **Not affiliated with Google or Anthropic.** This is an independent community fork. It is not an official product of either company and is not supported by the original authors.
 
 <div align="center">
-  <img src="assets/overview.png" alt="PaperOrchestra Overview" width="90%"/>
+  <img src="assets/overview.png" alt="PaperOrchestra pipeline overview (from the original project)" width="90%"/>
 </div>
 
-## Key Features
+## What this fork changes
 
-- **Multi-Agent Pipeline**: Orchestrates specialized agents (Outline, Literature Review, Section Writing, Content Refinement, Plotting) for end-to-end paper generation.
-- **Comprehensive Literature Synthesis**: Automatically searches, prioritizes, and integrates relevant literature into the manuscript.
-- **Visuals Generation**: Generates plots and supports the inclusion of conceptual diagrams.
-- **LaTeX Automation**: Produces submission-ready LaTeX manuscripts adhering to target conference templates.
+| | Upstream PaperOrchestra | This fork |
+|---|---|---|
+| Default model | Gemini (`gemini-3.1-pro-preview`) | Claude (`claude-opus-5-5`) |
+| Starting point | You write `idea.md` and `experimental_log.md` by hand | **`--github_repo`**: Claude drafts both from your code, or you write them by hand as before |
+| Literature discovery | Gemini with Google Search grounding | Claude's server-side web search, then Semantic Scholar for metadata |
+| Conceptual diagrams | Gemini image generation | Claude writes matplotlib drawing code (Claude doesn't generate images). A Gemini image model still works if you pass one |
+| Other providers | Gemini, OpenAI | Unchanged: any model name that doesn't start with `claude-` still goes to Gemini or OpenAI |
+
+## How it works
+
+1. **Repository ingestion** (new): Claude clones your repo and reads the README, docs, configs, result files and source code. Nothing from the repo is installed or run. Claude then writes `idea_sparse.md`, `experimental_log.md` and a list of figures to reuse. Numbers come only from the repository; anything missing is marked `TODO(author)`.
+2. **Outline agent**: plans the sections and figures for your venue's template.
+3. **Literature agent**: searches the web for related work, checks each paper on Semantic Scholar and builds the `.bib` file.
+4. **Section writing agent**: writes the LaTeX for each section.
+5. **Plotting agent** (optional): generates plots and diagrams.
+6. **Content refinement agent**: compiles the PDF, reviews the pages and revises.
 
 ## Installation
 
-1.  **Environment Setup**: The project relies on a Conda environment named `paper_orchestra`. You can set up a similar environment with Python 3.11 and install the required dependencies.
-    ```bash
-    conda create -n paper_orchestra python=3.11
-    conda activate paper_orchestra
-    pip install -r requirements.txt
-    ```
+1. **Python environment** (Python 3.11 recommended):
+   ```bash
+   python -m venv .venv
+   # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-2.  **Credentials**: PaperOrchestra runs on Claude (`claude-opus-5-5`) by default. Sign in with `ant auth login` (Claude Console account), or put an API key in a `.env` file in the project root:
-    ```env
-    ANTHROPIC_API_KEY=your_anthropic_api_key
+2. **Claude credentials**: sign in with `ant auth login` (Claude Console account), or put an API key in a `.env` file in the project root:
+   ```env
+   ANTHROPIC_API_KEY=your_anthropic_api_key
 
-    # Optional: raises Semantic Scholar rate limits for the literature agent
-    SEMANTIC_SCHOLAR_API_KEY=your_semantic_scholar_api_key
+   # Optional: raises Semantic Scholar rate limits for the literature agent
+   SEMANTIC_SCHOLAR_API_KEY=your_semantic_scholar_api_key
 
-    # Optional Claude settings
-    PAPER_ORCHESTRA_EFFORT=high          # low | medium | high | xhigh | max
-    PAPER_ORCHESTRA_MAX_TOKENS=64000     # per-response output cap
+   # Optional Claude settings
+   PAPER_ORCHESTRA_EFFORT=high          # low | medium | high | xhigh | max
+   PAPER_ORCHESTRA_MAX_TOKENS=64000     # per-response output cap
 
-    # Only needed if you pass a Gemini or OpenAI model name instead
-    GEMINI_API_KEY=
-    VERTEX_AI_PROJECT=
-    VERTEX_AI_LOCATION=
-    OPENAI_API_KEY=
+   # Only needed if you pass a Gemini or OpenAI model name instead
+   GEMINI_API_KEY=
+   VERTEX_AI_PROJECT=
+   VERTEX_AI_LOCATION=
+   OPENAI_API_KEY=
 
-    # if you want to run demo and send emails to yourself at the end, set these 2 fields as well
-    SMTP_EMAIL=your_email
-    SMTP_PASSWORD=your_password
-    ```
+   # Only for the Streamlit demo's "email me the result" option
+   SMTP_EMAIL=
+   SMTP_PASSWORD=
+   ```
 
-3.  **LaTeX**: the final PDF is built with `pdflatex` and `bibtex`, so install TeX Live or MiKTeX and make sure both are on your `PATH`.
-
-### How Claude is used
-
-| Step | Claude feature |
-|---|---|
-| Outline, section writing, refinement | Messages API, adaptive thinking, `effort` from `PAPER_ORCHESTRA_EFFORT` |
-| Literature discovery | Server-side web search tool (replaces Google Search grounding), then Semantic Scholar for metadata |
-| Reviewing compiled pages and figures | Image and PDF input |
-| Plots | Claude writes matplotlib code, run locally |
-| Conceptual diagrams | Claude writes matplotlib drawing code (Claude does not generate images); pass a Gemini image model to `--image_model_name` to use image generation instead |
-
-Any model name starting with `claude-` goes to Claude; Gemini and OpenAI names still work as before.
-
-## Dataset
-
-The dataset used for paper generation is **not included** in this code repository. It will be released separately at a later date.
-Once available, you should download the dataset and place it under the `datasets/` directory.
+3. **LaTeX**: the PDF is built with `pdflatex` and `bibtex`, so install TeX Live or MiKTeX and make sure both are on your `PATH`.
 
 ## Usage
 
-You can run the paper generation pipeline using the provided bash script or directly via the Python CLI.
+### From your GitHub repository (recommended)
 
-### From a GitHub repository (Claude does the heavy lifting)
+Draft the raw materials first, check them, then write the paper:
 
-Point the CLI at your research code. Claude clones it (read-only, nothing in it is run), reads the README, docs, configs, result files and source, and writes `idea_sparse.md`, `experimental_log.md` and a figure list into `<output_dir>/raw_materials/`. Numbers come only from the repository; anything missing is marked `TODO(author)`.
-
-Recommended: draft the materials first, check them, then write the paper.
 ```bash
-# 1. Draft raw materials from the repo and stop
+# 1. Have Claude read the repo and draft the raw materials, then stop
 python paper_writing_cli.py \
   --github_repo https://github.com/you/your-research-code \
   --author_notes notes.md \
@@ -86,53 +79,68 @@ python paper_writing_cli.py \
   --output_dir ./paper_output_mypaper \
   --ingest_only true
 
-# 2. Edit ./paper_output_mypaper/raw_materials/*.md (fill every TODO(author)), then write the paper
+# 2. Edit ./paper_output_mypaper/raw_materials/*.md and fill every TODO(author), then write the paper
 python paper_writing_cli.py \
   --raw_materials_dir ./paper_output_mypaper/raw_materials \
   --latex_template_dir templates/iclr2025 \
   --output_dir ./paper_output_mypaper \
   --use_plotting true
 ```
-Leave out `--ingest_only` to go from repository to PDF in one run. `--author_notes` takes a file or plain text (target venue, the angle you want, which experiments matter). `--github_repo` also accepts a local folder, and `--repo_branch` picks a branch or tag.
 
-### Using the Bash Script
-```bash
-./paper_writing_cli.sh
-```
+To go from repository to PDF in one run, leave out `--ingest_only`. `--author_notes` takes a file or plain text: your target venue, the angle you want, which experiments matter and what to leave out. `--github_repo` also accepts a local folder, and `--repo_branch` picks a branch or tag. Private repositories work if your `git` can already clone them.
 
-### Using the Python CLI directly
+### From hand-written materials
+
+As in upstream, put `idea_sparse.md`, `experimental_log.md` and an optional `figures/` folder in one directory:
+
 ```bash
 python paper_writing_cli.py \
-  --raw_materials_dir /path_to_your_raw_materials/ \
-  --latex_template_dir /path_to_your_latex_template/ \
-  --output_dir /path_to_your_output_folder/ \
+  --raw_materials_dir /path/to/raw_materials/ \
+  --latex_template_dir templates/cvpr2025 \
+  --output_dir ./paper_output_mypaper \
   --use_plotting true
 ```
 
-### Key Arguments
-*   `--raw_materials_dir`: Directory containing the raw materials (e.g., idea and experimental log). Required unless you use `--github_repo`.
-*   `--github_repo`: GitHub URL or local folder of your research code; Claude drafts the raw materials from it.
-*   `--author_notes`, `--repo_branch`, `--ingest_only`: options for `--github_repo` (see above).
-*   `--latex_template_dir`: (Required) Directory containing the LaTeX template (e.g., `templates/cvpr2025`).
-*   `--output_dir`: Directory to output the generated paper. If not specified, an automatic folder with a timestamp is created.
-*   `--use_plotting`: Enable the plotting agent workflow to generate figures from code (Default: `False`).
-*   `--writer_model_name`: LLM for writer and literature agents (default `claude-opus-5-5`).
-*   `--reflection_model_name`: LLM for reflection agents (default `claude-opus-5-5`).
+[frontend/examples/cvpr_example.json](frontend/examples/cvpr_example.json) is a good model of what the two Markdown files should contain.
 
-### Interactive Demo
+### Key arguments
 
-We provide an interactive Streamlit demo for the paper generation pipeline. For instructions on how to run and use it, please refer to the [README.md](frontend/README.md) in the `frontend` directory.
+* `--github_repo`: GitHub URL or local folder of your research code; Claude drafts the raw materials from it.
+* `--author_notes`, `--repo_branch`, `--ingest_only`: options for `--github_repo` (see above).
+* `--raw_materials_dir`: directory with `idea_sparse.md` and `experimental_log.md`. Required unless you use `--github_repo`.
+* `--latex_template_dir`: (required) LaTeX template, such as `templates/cvpr2025` or `templates/iclr2025`. To add a venue, create a folder with its `template.tex` and a `guidelines.md` describing its rules.
+* `--output_dir`: where the paper is written; a timestamped folder if omitted.
+* `--use_plotting`: generate figures with the plotting agent (default `false`).
+* `--writer_model_name`, `--reflection_model_name`, `--plotting_model_name`, `--image_model_name`: models for each role (default `claude-opus-5-5`; `claude-sonnet-5-5` is a cheaper option).
+* `--research_cutoff`: only cite work published before this year-month, such as `2025-11`.
 
-## Project Structure
+### Interactive demo
 
-*   `autoraters/`: Contains scripts for automated evaluation.
-*   `methods/`: Core logic for agents and pipeline execution.
-*   `templates/`: LaTeX templates for target conferences, you can add your own template by creating a new subfolder under this directory.
-*   `utils/`: Utility functions for API calls, PDF handling, etc.
+A Streamlit demo is in `frontend/`; see [frontend/README.md](frontend/README.md). Its model menu includes the Claude models.
 
-## Citation
+## Before you submit
 
-If you find this repo or our paper helpful, please cite it as follows:
+The output is a **draft**, not a finished paper. Before submitting:
+
+- Check every citation: the literature agent picks papers automatically, and some may be weak or wrong.
+- Check that every number in the paper matches your experiments, and that no `TODO(author)` is left.
+- Check the venue's page limit and anonymity rules.
+- Follow your venue's policy on disclosing AI-assisted writing.
+
+The `autoraters/` scripts score citation and paper quality, which helps with a first pass.
+
+## Project structure
+
+* `methods/agents/`: the agents, including the new `repo_ingestion_agent.py`.
+* `methods/`: the pipeline that runs the agents in order.
+* `utils/claude_utils.py`: the Claude backend (new). `utils/gemini_utils.py` sends any `claude-*` model name here.
+* `templates/`: LaTeX templates for target conferences.
+* `autoraters/`: automated evaluation scripts.
+* `frontend/`: the Streamlit demo.
+
+## Credits and citation
+
+All credit for PaperOrchestra's design goes to the original authors. If this work helps you, please cite their paper:
 
 ```bibtex
 @article{song2026paperorchestra,
@@ -143,6 +151,6 @@ If you find this repo or our paper helpful, please cite it as follows:
 }
 ```
 
-# Disclaimer
+## License
 
-This is not an officially supported Google product.
+Apache License 2.0, as in the original project; see [LICENSE](LICENSE). Files changed in this fork keep their original copyright notices.
