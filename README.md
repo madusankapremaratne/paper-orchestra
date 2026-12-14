@@ -27,23 +27,41 @@ Acting like an orchestrated team of specialized agents, it handles outline gener
     pip install -r requirements.txt
     ```
 
-2.  **Environment Variables**: Create a `.env` file in the root of the project and add your API keys:
+2.  **Credentials**: PaperOrchestra runs on Claude (`claude-opus-5-5`) by default. Sign in with `ant auth login` (Claude Console account), or put an API key in a `.env` file in the project root:
     ```env
-    # Add keys if you have them, otherwise leave them empty
-    # You need to specify related keys if you want to use the model
-    # For example, if you want to use Gemini models, you need to specify either VERTEX_AI_PROJECT and VERTEX_AI_LOCATION, or GEMINI_API_KEY
-    # If you want to use OpenAI models, you need to specify OPENAI_API_KEY
-    
+    ANTHROPIC_API_KEY=your_anthropic_api_key
+
+    # Optional: raises Semantic Scholar rate limits for the literature agent
     SEMANTIC_SCHOLAR_API_KEY=your_semantic_scholar_api_key
-    OPENAI_API_KEY=your_openai_api_key
-    VERTEX_AI_PROJECT=your_vertex_ai_project
-    VERTEX_AI_LOCATION=your_vertex_ai_location
-    GEMINI_API_KEY=your_gemini_api_key
+
+    # Optional Claude settings
+    PAPER_ORCHESTRA_EFFORT=high          # low | medium | high | xhigh | max
+    PAPER_ORCHESTRA_MAX_TOKENS=64000     # per-response output cap
+
+    # Only needed if you pass a Gemini or OpenAI model name instead
+    GEMINI_API_KEY=
+    VERTEX_AI_PROJECT=
+    VERTEX_AI_LOCATION=
+    OPENAI_API_KEY=
 
     # if you want to run demo and send emails to yourself at the end, set these 2 fields as well
     SMTP_EMAIL=your_email
     SMTP_PASSWORD=your_password
     ```
+
+3.  **LaTeX**: the final PDF is built with `pdflatex` and `bibtex`, so install TeX Live or MiKTeX and make sure both are on your `PATH`.
+
+### How Claude is used
+
+| Step | Claude feature |
+|---|---|
+| Outline, section writing, refinement | Messages API, adaptive thinking, `effort` from `PAPER_ORCHESTRA_EFFORT` |
+| Literature discovery | Server-side web search tool (replaces Google Search grounding), then Semantic Scholar for metadata |
+| Reviewing compiled pages and figures | Image and PDF input |
+| Plots | Claude writes matplotlib code, run locally |
+| Conceptual diagrams | Claude writes matplotlib drawing code (Claude does not generate images); pass a Gemini image model to `--image_model_name` to use image generation instead |
+
+Any model name starting with `claude-` goes to Claude; Gemini and OpenAI names still work as before.
 
 ## Dataset
 
@@ -53,6 +71,29 @@ Once available, you should download the dataset and place it under the `datasets
 ## Usage
 
 You can run the paper generation pipeline using the provided bash script or directly via the Python CLI.
+
+### From a GitHub repository (Claude does the heavy lifting)
+
+Point the CLI at your research code. Claude clones it (read-only, nothing in it is run), reads the README, docs, configs, result files and source, and writes `idea_sparse.md`, `experimental_log.md` and a figure list into `<output_dir>/raw_materials/`. Numbers come only from the repository; anything missing is marked `TODO(author)`.
+
+Recommended: draft the materials first, check them, then write the paper.
+```bash
+# 1. Draft raw materials from the repo and stop
+python paper_writing_cli.py \
+  --github_repo https://github.com/you/your-research-code \
+  --author_notes notes.md \
+  --latex_template_dir templates/iclr2025 \
+  --output_dir ./paper_output_mypaper \
+  --ingest_only true
+
+# 2. Edit ./paper_output_mypaper/raw_materials/*.md (fill every TODO(author)), then write the paper
+python paper_writing_cli.py \
+  --raw_materials_dir ./paper_output_mypaper/raw_materials \
+  --latex_template_dir templates/iclr2025 \
+  --output_dir ./paper_output_mypaper \
+  --use_plotting true
+```
+Leave out `--ingest_only` to go from repository to PDF in one run. `--author_notes` takes a file or plain text (target venue, the angle you want, which experiments matter). `--github_repo` also accepts a local folder, and `--repo_branch` picks a branch or tag.
 
 ### Using the Bash Script
 ```bash
@@ -69,12 +110,14 @@ python paper_writing_cli.py \
 ```
 
 ### Key Arguments
-*   `--raw_materials_dir`: (Required) Directory containing the raw materials (e.g., idea and experimental log).
+*   `--raw_materials_dir`: Directory containing the raw materials (e.g., idea and experimental log). Required unless you use `--github_repo`.
+*   `--github_repo`: GitHub URL or local folder of your research code; Claude drafts the raw materials from it.
+*   `--author_notes`, `--repo_branch`, `--ingest_only`: options for `--github_repo` (see above).
 *   `--latex_template_dir`: (Required) Directory containing the LaTeX template (e.g., `templates/cvpr2025`).
 *   `--output_dir`: Directory to output the generated paper. If not specified, an automatic folder with a timestamp is created.
 *   `--use_plotting`: Enable the plotting agent workflow to generate figures from code (Default: `False`).
-*   `--writer_model_name`: LLM for writer and literature agents.
-*   `--reflection_model_name`: LLM for reflection agents.
+*   `--writer_model_name`: LLM for writer and literature agents (default `claude-opus-5-5`).
+*   `--reflection_model_name`: LLM for reflection agents (default `claude-opus-5-5`).
 
 ### Interactive Demo
 

@@ -128,7 +128,7 @@ Here is the paper text:
 
 
 def extract_reference_from_pdf_text(
-    paper_text: str, model_name: str = "gemini-3.1-pro-preview"
+    paper_text: str, model_name: str = "claude-opus-5-5"
 ) -> str:
     from utils.llm_backend_utils import call_llm_with_text_prompt
 
@@ -145,7 +145,7 @@ def extract_reference_from_pdf_text(
 
 
 def get_paper_references_from_pdf(
-    pdf_path: str, model_name: str = "gemini-3.1-pro-preview"
+    pdf_path: str, model_name: str = "claude-opus-5-5"
 ):
     try:
         paper_text = load_paper(pdf_path)

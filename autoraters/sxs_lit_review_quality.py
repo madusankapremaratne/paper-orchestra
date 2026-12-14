@@ -26,7 +26,7 @@ FILE_LOCK = threading.Lock()
 
 
 def rate_sxs_lit_review(
-    paper1_text: str, paper2_text: str, model_name: str = "gemini-3.1-pro-preview"
+    paper1_text: str, paper2_text: str, model_name: str = "claude-opus-5-5"
 ):
     max_retries = 5
     cur_try = 0
@@ -183,7 +183,7 @@ def perform_sxs_lit_review_batch(
     exp1_name: str,
     exp2_name: str,
     output_folder: str = "./logs/sxs_lit_review_quality",
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ):
     print(f"Starting Enhanced SxS Lit Review batch execution...", flush=True)
     print(f"Project 1: {project_folder_1} ({rel_path_1})", flush=True)

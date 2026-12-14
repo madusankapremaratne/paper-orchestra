@@ -27,6 +27,9 @@ from utils.gemini_utils import (
     call_gemini_with_contents,
     generate_image_with_gemini,
 )
+from utils.claude_utils import (
+    is_claude_model,
+)
 
 cur_dir = os.path.dirname(os.path.realpath(__file__))
 PB_DIR = os.path.join(cur_dir, "../../PaperBanana")
@@ -335,7 +338,7 @@ def retrieve_few_shot_examples(
     task_name: str,
     raw_content: str,
     description: str,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ) -> List[Dict]:
     """
     Retrieves Top-10 relevant examples from PaperBanana reference dataset.
@@ -403,7 +406,7 @@ def generate_figure_caption(
     description: str,
     figure_desc: str,
     base64_image: str = None,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ) -> str:
     """
     Generates a caption for the figure based on its final description and context.
@@ -469,7 +472,7 @@ def predict_figure_content(
     raw_content: str,
     description: str,
     examples: List[Dict],
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ) -> str:
     """
     Predicts the detailed figure description using LLM and few-shot examples.
@@ -536,7 +539,7 @@ def style_figure_content(
     raw_content: str,
     description: str,
     figure_desc: str,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ) -> str:
     """
     Refines the basic figure description into a professionally styled description.
@@ -580,7 +583,7 @@ def critique_and_revise_figure(
     figure_desc: str,
     base64_image: str,
     round_idx: int,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ) -> Tuple[str, str]:
     """
     Critiques the generated figure and provides revised descriptions.
@@ -646,8 +649,8 @@ def critique_and_revise_figure(
 def generate_figure_visuals(
     task_name: str,
     figure_description: str,
-    model_name: str = "gemini-3.1-pro-preview",
-    image_model_name: str = "gemini-3-pro-image-preview",
+    model_name: str = "claude-opus-5-5",
+    image_model_name: str = "claude-opus-5-5",
     aspect_ratio: str = "16:9",
 ) -> str:
     """
@@ -667,6 +670,26 @@ def generate_figure_visuals(
         code_text = response_dict["parsed_response"]
         base64_img = execute_plot_code_worker(code_text)
         return base64_img
+    elif is_claude_model(image_model_name):
+        # Claude doesn't generate images: it draws the diagram as matplotlib code
+        # (boxes, arrows, labels), which runs locally like the plots above.
+        prompt_text = (
+            "Use python matplotlib (patches such as FancyBboxPatch and FancyArrowPatch, "
+            "plus text annotations) to draw a clean scientific conceptual diagram based "
+            f"on the following detailed description: {figure_description}\n"
+            f"Use a {aspect_ratio} figure size, turn the axes off, keep every label "
+            "inside its box without overlaps, and do not include a figure title. "
+            "Only provide the code without any explanations. Code:"
+        )
+        response_dict = call_gemini_with_contents(
+            contents=[
+                types.Part.from_text(text=DIAGRAM_VISUALIZER_AGENT_SYSTEM_PROMPT),
+                types.Part.from_text(text=prompt_text),
+            ],
+            model_name=image_model_name,
+            result_parsing_func=identity_parse,
+        )
+        return execute_plot_code_worker(response_dict["parsed_response"])
     else:
         # Prompt for diagram image generation
         prompt_text = f"Render an image based on the following detailed description: {figure_description}\n Note that do not include figure titles in the image. Diagram: "

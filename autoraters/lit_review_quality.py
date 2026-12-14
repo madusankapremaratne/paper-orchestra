@@ -56,7 +56,7 @@ FILE_LOCK = threading.Lock()
 
 def rate_single_paper(
     paper_pdf_path: str,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
     avg_citation_count: int = 58,
 ):
     try:
@@ -128,7 +128,7 @@ def perform_batch_rating(
     output_json_path: str,
     max_workers: int = 10,
     avg_citation_count: int = 58,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ):
     if os.path.exists(output_json_path):
         with open(output_json_path, "r") as f:
@@ -195,7 +195,7 @@ def perform_batch_rating_folder(
     root_folder: str,
     paper_rel_path="latex_writeup/final_paper.pdf",
     avg_citation_count: int = 58,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ):
     assert os.path.exists(root_folder), "Please provide a valid folder!"
 
@@ -323,7 +323,7 @@ def print_literature_review_stats(file_path):
 def perform_batch_rating_json(
     paper_info_json_path: str,
     avg_citation_count: int = 58,
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ):
     with open(paper_info_json_path, "r") as f:
         paper_infos = json.load(f)

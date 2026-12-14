@@ -47,7 +47,7 @@ def get_pdf_page_images_base64(pdf_path, max_pages=None):
 
 
 def rate_sxs_paper_quality(
-    paper1_path: str, paper2_path: str, model_name: str = "gemini-3.1-pro-preview"
+    paper1_path: str, paper2_path: str, model_name: str = "claude-opus-5-5"
 ):
     max_retries = 5
     cur_try = 0
@@ -243,7 +243,7 @@ def perform_sxs_paper_quality_batch(
     exp1_name: str,
     exp2_name: str,
     output_folder: str = "./logs/sxs_paper_quality",
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "claude-opus-5-5",
 ):
     print(f"Starting Enhanced SxS Paper Quality batch execution...", flush=True)
     print(f"Project 1: {project_folder_1} ({rel_path_1})", flush=True)

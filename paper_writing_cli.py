@@ -26,8 +26,33 @@ def main():
 
     parser.add_argument(
         "--raw_materials_dir",
-        required=True,
-        help="Directory containing the raw materials (e.g. idea and experimental log).",
+        default=None,
+        help="Directory containing the raw materials (e.g. idea and experimental log). "
+        "Not needed with --github_repo.",
+    )
+    parser.add_argument(
+        "--github_repo",
+        default=None,
+        help="GitHub URL (or local folder) of your research code. Claude reads it and "
+        "writes the idea and experimental log for you before the paper is written.",
+    )
+    parser.add_argument(
+        "--repo_branch",
+        default=None,
+        help="Branch or tag to clone with --github_repo (default: the repo's default branch).",
+    )
+    parser.add_argument(
+        "--author_notes",
+        default=None,
+        help="Optional notes for --github_repo: a path to a text/Markdown file, or the text "
+        "itself (target venue, angle, which experiments matter, what to leave out).",
+    )
+    parser.add_argument(
+        "--ingest_only",
+        type=lambda x: (str(x).lower() in ["true", "1", "yes"]),
+        default=False,
+        help="With --github_repo: stop after writing the raw materials so you can review "
+        "and correct them, then rerun with --raw_materials_dir.",
     )
     parser.add_argument(
         "--output_dir",
@@ -51,12 +76,12 @@ def main():
     )
     parser.add_argument(
         "--writer_model_name",
-        default="gemini-3.1-pro-preview",
+        default="claude-opus-5-5",
         help="LLM for writer and literature agents.",
     )
     parser.add_argument(
         "--reflection_model_name",
-        default="gemini-3.1-pro-preview",
+        default="claude-opus-5-5",
         help="LLM for reflection agents.",
     )
     parser.add_argument(
@@ -72,12 +97,12 @@ def main():
     )
     parser.add_argument(
         "--plotting_model_name",
-        default="gemini-3.1-pro-preview",
+        default="claude-opus-5-5",
         help="LLM for the plotting agent.",
     )
     parser.add_argument(
         "--image_model_name",
-        default="gemini-3-pro-image-preview",
+        default="claude-opus-5-5",
         help="Vision model if required by plotting agent.",
     )
     parser.add_argument(
@@ -92,10 +117,8 @@ def main():
     if args.research_cutoff is None:
         args.research_cutoff = datetime.now().strftime("%Y-%m")
 
-    if not os.path.exists(args.raw_materials_dir):
-        print(
-            f"Error: Raw materials directory '{args.raw_materials_dir}' does not exist."
-        )
+    if not args.raw_materials_dir and not args.github_repo:
+        print("Error: give either --raw_materials_dir or --github_repo.")
         sys.exit(1)
 
     if args.output_dir:
@@ -107,6 +130,39 @@ def main():
     os.makedirs(base_dir, exist_ok=True)
 
     target_raw_materials = os.path.join(base_dir, "raw_materials")
+
+    if args.github_repo:
+        from methods.agents.repo_ingestion_agent import RepoIngestionAgent
+
+        notes = args.author_notes
+        if notes and os.path.isfile(notes):
+            with open(notes, encoding="utf-8") as f:
+                notes = f.read()
+
+        print(f"🔎 Reading {args.github_repo} to draft the raw materials")
+        RepoIngestionAgent(model_name=args.writer_model_name).run(
+            source=args.github_repo,
+            raw_materials_dir=target_raw_materials,
+            work_dir=base_dir,
+            branch=args.repo_branch,
+            author_notes=notes,
+            idea_filename=args.idea_filename,
+            experimental_log_filename=args.experimental_log_filename,
+        )
+        args.raw_materials_dir = target_raw_materials
+        if args.ingest_only:
+            print(
+                f"✅ Raw materials are in {target_raw_materials}. Review them (look for "
+                "TODO(author)), then rerun with --raw_materials_dir pointing there."
+            )
+            return
+
+    if not os.path.exists(args.raw_materials_dir):
+        print(
+            f"Error: Raw materials directory '{args.raw_materials_dir}' does not exist."
+        )
+        sys.exit(1)
+
     if os.path.abspath(target_raw_materials) != os.path.abspath(args.raw_materials_dir):
         if os.path.exists(target_raw_materials):
             shutil.rmtree(target_raw_materials)
